@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact Manager</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; max-width: 42rem; margin: 3rem auto; padding: 0 1rem; color: #17233c; background: #f4f6fb; }
+    form { display: grid; gap: .75rem; background: white; padding: 1.25rem; border-radius: .75rem; }
+    label { display: grid; gap: .25rem; }
+    input, button { font: inherit; padding: .55rem; }
+    button { cursor: pointer; }
+    ul { list-style: none; padding: 0; }
+    li { background: white; padding: 1rem; margin-bottom: .5rem; border-radius: .5rem; overflow-wrap: anywhere; }
+    li button { margin: .5rem .5rem 0 0; }
+  </style>
+</head>
+<body>
+  <h1>Contact Manager</h1>
+  <p>Add, edit, and search contacts. Changes are saved in this browser.</p>
+
+  <form id="contact-form">
+    <label>Name <input id="name" required pattern=".*\S.*"></label>
+    <label>Email <input id="email" type="email" required></label>
+    <button id="save" type="submit">Add contact</button>
+    <button id="cancel" type="button" hidden>Cancel edit</button>
+  </form>
+
+  <h2>Contacts</h2>
+  <label>Search by name or email <input id="search" type="search"></label>
+  <p id="status" role="status"></p>
+  <ul id="contacts"></ul>
+
+  <script>
+    const storageKey = "contact-manager-contacts";
+    const form = document.querySelector("#contact-form");
+    const nameInput = document.querySelector("#name");
+    const emailInput = document.querySelector("#email");
+    const saveButton = document.querySelector("#save");
+    const cancelButton = document.querySelector("#cancel");
+    const search = document.querySelector("#search");
+    const list = document.querySelector("#contacts");
+    const status = document.querySelector("#status");
+
+    let contacts = JSON.parse(localStorage.getItem(storageKey) ?? "null") ?? [
+      { id: "sample-1", name: "Alex Morgan", email: "alex@example.com" },
+      { id: "sample-2", name: "Taylor Reed", email: "taylor@example.com" }
+    ];
+    let editingId = null;
+
+    function resetForm() {
+      editingId = null;
+      form.reset();
+      saveButton.textContent = "Add contact";
+      cancelButton.hidden = true;
+    }
+
+    function render() {
+      const query = search.value.trim().toLowerCase();
+      const matches = contacts.filter(({ name, email }) =>
+        `${name} ${email}`.toLowerCase().includes(query)
+      );
+
+      list.replaceChildren();
+      status.textContent = matches.length
+        ? `${matches.length} ${matches.length === 1 ? "contact" : "contacts"}`
+        : "No contacts found.";
+
+      for (const contact of matches) {
+        const row = document.createElement("li");
+        const details = document.createElement("div");
+        details.textContent = `${contact.name} — ${contact.email}`;
+
+        const edit = document.createElement("button");
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => {
+          editingId = contact.id;
+          nameInput.value = contact.name;
+          emailInput.value = contact.email;
+          saveButton.textContent = "Save changes";
+          cancelButton.hidden = false;
+          nameInput.focus();
+        });
+
+        const remove = document.createElement("button");
+        remove.textContent = "Delete";
+        remove.addEventListener("click", () => {
+          if (!window.confirm(`Delete ${contact.name}?`)) return;
+          contacts = contacts.filter(({ id }) => id !== contact.id);
+          if (editingId === contact.id) resetForm();
+          saveAndRender();
+        });
+
+        row.append(details, edit, remove);
+        list.append(row);
+      }
+    }
+
+    function saveAndRender() {
+      localStorage.setItem(storageKey, JSON.stringify(contacts));
+      render();
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const contact = {
+        id: editingId ?? crypto.randomUUID(),
+        name: nameInput.value.trim(),
+        email: emailInput.value.trim()
+      };
+
+      if (editingId === null) {
+        contacts.push(contact);
+      } else {
+        contacts = contacts.map((item) => item.id === editingId ? contact : item);
+      }
+
+      search.value = "";
+      resetForm();
+      saveAndRender();
+    });
+
+    cancelButton.addEventListener("click", resetForm);
+    search.addEventListener("input", render);
+    render();
+  </script>
+</body>
+</html>
